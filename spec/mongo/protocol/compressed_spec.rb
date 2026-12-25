@@ -55,6 +55,33 @@ describe Mongo::Protocol::Compressed do
     end
   end
 
+  describe '#maybe_inflate' do
+    let(:original_message) do
+      Mongo::Protocol::Msg.new([], {}, { count: BSON::Int64.new(1) })
+    end
+
+    let(:deserialized_count) do
+      io = StringIO.new(message.serialize.to_s)
+      Mongo::Protocol::Message.deserialize(io, 1_000_000, nil, options).documents.first['count']
+    end
+
+    context 'when no options are given' do
+      let(:options) { {} }
+
+      it 'deserializes to native types' do
+        expect(deserialized_count).to be_a(Integer)
+      end
+    end
+
+    context 'when deserialize_as_bson is set' do
+      let(:options) { { deserialize_as_bson: true } }
+
+      it 'deserializes to BSON types' do
+        expect(deserialized_count).to be_a(BSON::Int64)
+      end
+    end
+  end
+
   describe '#replyable?' do
     context 'when the original message is replyable' do
       it 'returns true' do

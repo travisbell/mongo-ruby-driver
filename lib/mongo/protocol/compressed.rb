@@ -92,15 +92,15 @@ module Mongo
       #
       # @since 2.5.0
       # @api private
-      def maybe_inflate
+      def maybe_inflate(options = {})
         message = Registry.get(@original_op_code).allocate
         buf = decompress(@compressed_message)
 
         message.fields.each do |field|
           if field[:multi]
-            message.deserialize_array(buf, field)
+            message.deserialize_array(buf, field, options)
           else
-            message.deserialize_field(buf, field)
+            message.deserialize_field(buf, field, options)
           end
         end
         message.fix_after_deserialization if message.is_a?(Msg)

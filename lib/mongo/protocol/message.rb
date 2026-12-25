@@ -137,7 +137,7 @@ module Mongo
       #
       # @since 2.5.0
       # @api private
-      def maybe_inflate
+      def maybe_inflate(_options = {})
         self
       end
 
@@ -272,7 +272,7 @@ module Mongo
           end
         end
         message.fix_after_deserialization if message.is_a?(Msg)
-        message.maybe_inflate
+        message.maybe_inflate(options)
       end
 
       # Tests for equality between two wire protocol messages
