@@ -125,11 +125,15 @@ module Mongo
               )
             end
           else
+            # Only $out and $merge can need a read preference that depends on
+            # the connection. Otherwise use the operation as it is.
+            operation = nil if write?
             server.with_connection do |connection|
-              initial_query_op(
+              operation ||= initial_query_op(
                 context.session,
                 effective_read_preference(connection)
-              ).execute_with_connection(
+              )
+              operation.execute_with_connection(
                 connection,
                 context: context
               )

@@ -132,6 +132,37 @@ describe Mongo::Collection::View::Aggregation do
       end
     end
 
+    context 'when building the operation' do
+      # Load balanced connections are checked out separately.
+      require_topology :single, :replica_set, :sharded
+
+      let(:subscriber) { Mrss::EventSubscriber.new }
+
+      let(:client) { authorized_client }
+
+      let(:view) do
+        client.subscribe(Mongo::Monitoring::COMMAND, subscriber)
+        Mongo::Collection::View.new(client[authorized_collection.name], selector, view_options)
+      end
+
+      it 'builds it once' do
+        expect(Mongo::Operation::Aggregate).to receive(:new).once.and_call_original
+        aggregation.to_a
+      end
+
+      context 'when the view has a read preference' do
+        require_topology :replica_set, :sharded
+
+        let(:view_options) { { read: { mode: :primary_preferred } } }
+
+        it 'sends the read preference' do
+          aggregation.to_a
+          command = subscriber.single_command_started_event('aggregate').command
+          expect(command['$readPreference']).to eq('mode' => 'primaryPreferred')
+        end
+      end
+    end
+
     context 'when an invalid pipeline operator is provided' do
       let(:pipeline) do
         [ { '$invalid' => 'operator' } ]
