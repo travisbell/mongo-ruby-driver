@@ -130,8 +130,12 @@ module Mongo
       end
 
       def process_result_for_sdam(result, connection)
+        # Server#pool raises ServerNotUsable when another operation's reply has
+        # already marked the server unknown. That would replace this reply's
+        # own error, which can be retried, with one that is not.
         if (result.not_master? || result.node_recovering?) &&
-           connection.generation >= connection.server.pool.generation(service_id: connection.service_id)
+           (pool = connection.server.pool_internal) &&
+           connection.generation >= pool.generation(service_id: connection.service_id)
           keep_pool = !result.node_shutting_down?
 
           connection.server.unknown!(
