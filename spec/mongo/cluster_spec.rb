@@ -743,6 +743,33 @@ describe Mongo::Cluster do
 
       it_behaves_like 'supports sessions'
     end
+
+    context 'when data bearing servers are known' do
+      require_topology :single, :replica_set, :sharded
+
+      let(:client) { authorized_client }
+
+      before { cluster.next_primary }
+
+      it 'does not perform server selection' do
+        expect(Mongo::ServerSelector).not_to receive(:get)
+        cluster.validate_session_support!
+      end
+    end
+
+    context 'when no data bearing servers are known' do
+      let(:client) { new_local_client_nmio([ '127.0.0.1:27017' ]) }
+
+      it 'performs server selection with the given timeout' do
+        expect_any_instance_of(Mongo::ServerSelector::PrimaryPreferred).to(
+          receive(:select_server).with(cluster, { timeout: 0.1 })
+            .and_raise(Mongo::Error::NoServerAvailable.new(Mongo::ServerSelector.primary, cluster))
+        )
+
+        expect { cluster.validate_session_support!(timeout: 0.1) }
+          .to raise_error(Mongo::Error::NoServerAvailable)
+      end
+    end
   end
 
   { max_read_retries: 1, read_retry_interval: 5 }.each do |opt, default|

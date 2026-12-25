@@ -160,18 +160,19 @@ describe Mongo::Session do
 
         retry_test
         it 'times out' do
-          start = Mongo::Utils.monotonic_time
-
-          11.times do |i|
-            expect(Mongo::Utils).to receive(:monotonic_time).ordered.and_return(start + i)
-          end
-          expect(Mongo::Utils).to receive(:monotonic_time).ordered.and_return(start + 200)
+          # Pass the deadline once a commit is attempted, however many times
+          # the clock has been read by then.
+          elapsed = 0
+          allow(Mongo::Utils).to(receive(:monotonic_time).and_wrap_original { |m| m.call + elapsed })
           allow(session).to receive('check_transactions_supported!').and_return true
 
           exc = Mongo::Error::OperationFailure.new('timeout test')
           exc.add_label(label)
 
-          expect(session).to receive(:commit_transaction).and_raise(exc).at_least(:once)
+          expect(session).to receive(:commit_transaction).at_least(:once) do
+            elapsed = 200
+            raise exc
+          end
 
           expect do
             session.with_transaction do

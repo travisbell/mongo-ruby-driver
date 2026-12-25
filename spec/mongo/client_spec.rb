@@ -1277,8 +1277,8 @@ describe Mongo::Client do
       end
 
       it 'uses CSOT timeout set on the client' do
-        expect_any_instance_of(Mongo::ServerSelector::PrimaryPreferred).to(
-          receive(:select_server).with(anything, { timeout: timeout_sec }).and_call_original
+        expect(client.cluster).to(
+          receive(:validate_session_support!).with(timeout: timeout_sec).and_call_original
         )
 
         client.start_session

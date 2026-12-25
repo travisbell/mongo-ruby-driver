@@ -952,7 +952,11 @@ module Mongo
 
       @state_change_lock.synchronize do
         @sdam_flow_lock.synchronize do
-          raise_sessions_not_supported if topology.data_bearing_servers? && !topology.logical_session_timeout
+          if topology.data_bearing_servers?
+            raise_sessions_not_supported unless topology.logical_session_timeout
+
+            return
+          end
         end
       end
 
