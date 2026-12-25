@@ -675,6 +675,17 @@ describe Mongo::Server::Connection do
       end
     end
 
+    context 'when nothing receives command events' do
+      before do
+        allow(connection.monitoring).to receive(:publish_commands?).and_return(false)
+      end
+
+      it 'dispatches the message without building events' do
+        expect(msg0).not_to receive(:payload)
+        expect(connection.dispatch([ msg0 ], context).payload['reply']['ok']).to eq(1.0)
+      end
+    end
+
     context 'when providing multiple messages' do
       let(:reply) do
         connection.dispatch([ msg0, msg1 ], context)

@@ -111,6 +111,46 @@ describe Mongo::Monitoring do
     end
   end
 
+  describe '#publish_commands?' do
+    let(:monitoring) { described_class.new(monitoring: false) }
+
+    let(:logger) { Logger.new(nil, level: level) }
+
+    let(:level) { Logger::INFO }
+
+    it 'is false without subscribers' do
+      expect(monitoring.publish_commands?).to be(false)
+    end
+
+    it 'is true with a command subscriber' do
+      monitoring.subscribe(described_class::COMMAND, double('subscriber'))
+      expect(monitoring.publish_commands?).to be(true)
+    end
+
+    it 'is false with a subscriber to another topic' do
+      monitoring.subscribe(described_class::CONNECTION_POOL, double('subscriber'))
+      expect(monitoring.publish_commands?).to be(false)
+    end
+
+    context 'with the command log' do
+      before do
+        monitoring.subscribe(described_class::COMMAND, described_class::CommandLogSubscriber.new(logger: logger))
+      end
+
+      it 'is false above the debug level' do
+        expect(monitoring.publish_commands?).to be(false)
+      end
+
+      context 'at the debug level' do
+        let(:level) { Logger::DEBUG }
+
+        it 'is true' do
+          expect(monitoring.publish_commands?).to be(true)
+        end
+      end
+    end
+  end
+
   describe '#started' do
     let(:monitoring) do
       described_class.new(monitoring: false)

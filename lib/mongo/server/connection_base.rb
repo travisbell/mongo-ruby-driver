@@ -172,11 +172,17 @@ module Mongo
         check_timeout!(context)
         ensure_connected do |socket|
           operation_id = Monitoring.next_operation_id
-          started_event = command_started(address, operation_id, message.payload,
-                                          socket_object_id: socket.object_id, connection_id: id,
-                                          connection_generation: generation,
-                                          server_connection_id: description.server_connection_id,
-                                          service_id: description.service_id)
+          # Decided once per command, so that one with a started event always
+          # has a succeeded or failed event too.
+          publish = monitoring.publish_commands?
+          if publish
+            payload = message.payload
+            started_event = command_started(address, operation_id, payload,
+                                            socket_object_id: socket.object_id, connection_id: id,
+                                            connection_generation: generation,
+                                            server_connection_id: description.server_connection_id,
+                                            service_id: description.service_id)
+          end
           start = Utils.monotonic_time
           result = nil
           begin
@@ -189,20 +195,22 @@ module Mongo
               end
             end
           rescue Exception => e
-            total_duration = Utils.monotonic_time - start
-            command_failed(nil, address, operation_id, message.payload,
-                           e.message, total_duration,
-                           started_event: started_event,
-                           server_connection_id: description.server_connection_id,
-                           service_id: description.service_id)
+            if publish
+              command_failed(nil, address, operation_id, payload,
+                             e.message, Utils.monotonic_time - start,
+                             started_event: started_event,
+                             server_connection_id: description.server_connection_id,
+                             service_id: description.service_id)
+            end
             raise
           else
-            total_duration = Utils.monotonic_time - start
-            command_completed(result, address, operation_id, message.payload,
-                              total_duration,
-                              started_event: started_event,
-                              server_connection_id: description.server_connection_id,
-                              service_id: description.service_id)
+            if publish
+              command_completed(result, address, operation_id, payload,
+                                Utils.monotonic_time - start,
+                                started_event: started_event,
+                                server_connection_id: description.server_connection_id,
+                                service_id: description.service_id)
+            end
           end
           result = result.maybe_decrypt(context) if result && context.decrypt?
           result

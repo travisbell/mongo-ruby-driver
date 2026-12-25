@@ -257,6 +257,18 @@ module Mongo
       subscribers_for(topic).each { |subscriber| subscriber.published(event) }
     end
 
+    # Whether anything would use a command event: a subscriber, or the
+    # driver's own command log, which only logs at the debug level.
+    #
+    # @return [ true | false ] Whether command events need to be published.
+    #
+    # @api private
+    def publish_commands?
+      subscribers_for(COMMAND).any? do |subscriber|
+        !subscriber.instance_of?(CommandLogSubscriber) || subscriber.logger.debug?
+      end
+    end
+
     # Publish a started event.
     #
     # This method is used for event types which have the started/succeeded/failed
